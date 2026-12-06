@@ -1,95 +1,25 @@
-# Capstone Magsense
+# Capstone MAGSENSE
 
-[![CI/CD Central Deploy (CT 801)](https://github.com/bayezsyka/capstone-magsense/actions/workflows/deploy.yml/badge.svg)](https://github.com/bayezsyka/capstone-magsense/actions/workflows/deploy.yml)
+MAGSENSE is an IoT capstone project for monitoring black soldier fly larva cultivation. It connects sensor telemetry and actuator status with computer-vision results and harvest-readiness estimates in a React dashboard.
 
-**Setup Capstone Magsense — Docker Desktop**
+## How it fits together
 
-Buat yang baru clone repo dan mau langsung jalanin project di Windows, macOS, atau Linux:
+- [`iot-esp32/`](iot-esp32/) contains the firmware for sensor readings and actuator control.
+- [`edge-pi-python/`](edge-pi-python/) receives MQTT telemetry, stores data locally in SQLite, and syncs it to the central service. The edge stack also includes a YOLO inference service for larval-stage detection.
+- [`backend-express/`](backend-express/) serves the API and WebSocket updates backed by PostgreSQL. [`frontend-react/`](frontend-react/) displays readings, alerts, and predictions. The harvest prediction service lives in [`ml-panen/`](ml-panen/).
 
-1. **Masuk ke folder project dan buat `.env`**
+## Run with Docker Compose
 
-```bash
-cd capstone-magsense
+```sh
 cp .env.example .env
 ```
 
-Isi `.env` dengan password database dan `JWT_SECRET` yang kuat. File `.env` tidak boleh di-commit.
+Set a local database password and a strong `JWT_SECRET` in `.env` before starting the stack. Keep the database settings consistent across the services, and do not commit the file.
 
-2. **Jalankan semua service**
-
-```bash
-docker compose up --build -d
+```sh
+docker compose --profile simulator up --build -d
 ```
 
-Docker akan otomatis menjalankan:
+The `simulator` profile enables mock telemetry without an ESP32. Open the dashboard at `http://localhost:3000` with the default port settings. To create the first local administrator, replace `<local-admin-email>` with your own address and run `docker compose exec backend node scripts/seed-admin.js <local-admin-email>`. The script displays the generated password once.
 
-- PostgreSQL
-- Mosquitto MQTT
-- Backend Express API + WebSocket
-- Frontend React
-- Mock IoT Publisher
-- Edge Python Service
-- XGBoost Worker
-- SQLite Edge
-- Cloud Sync Worker
-
-3. **Buka website**
-
-```text
-http://localhost:3000
-```
-
-Akun tidak lagi di-seed dengan password default. Buat admin pertama dan simpan password yang ditampilkan sekali oleh script:
-
-```bash
-docker compose exec backend node scripts/seed-admin.js admin@example.com
-```
-
-Untuk merotasi password akun yang sudah ada:
-
-```bash
-docker compose exec backend node scripts/reset-password.js admin@example.com
-```
-
-Jangan gunakan kredensial demo di production. Setelah merotasi password, rotasi juga `JWT_SECRET` agar semua sesi lama tidak valid.
-
-Untuk test API, gunakan database dan akun test terpisah:
-
-```bash
-cd backend-express
-cp ../.env.test.example .env.test
-npm run test:api
-```
-
-Kalau cuma mau fokus ke bagian tertentu:
-
-**Central Stack — Frontend + Backend**
-
-```bash
-docker compose -f docker-compose.central.yml up --build -d
-```
-
-Menjalankan PostgreSQL, Backend API, dan Frontend.
-
-**Edge Stack — IoT + AI**
-
-```bash
-docker compose -f docker-compose.edge.yml up --build -d
-```
-
-Menjalankan MQTT Broker, Mock IoT, dan Edge Python Worker.
-
-Perintah yang sering dipakai:
-
-```bash
-# Lihat log
-docker compose logs -f
-
-# Stop semua container
-docker compose down
-
-# Reset total termasuk database/volume lokal
-docker compose down -v
-```
-
-**Catatan:** pastikan Docker Desktop sudah aktif sebelum menjalankan command di atas.
+The stack is split between `docker-compose.central.yml` and `docker-compose.edge.yml`. Use `docker compose logs -f` to inspect startup or `docker compose down` to stop the stack.
